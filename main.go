@@ -19,8 +19,8 @@ func main() {
 	var to string
 	var verbose bool
 
-	flag.StringVar(&from, "from", "iso", "input format (iso, xml)")
-	flag.StringVar(&to, "to", "alephseq", "output format (alephseq,iso)")
+	flag.StringVar(&from, "from", "iso", "input format (iso,xml)")
+	flag.StringVar(&to, "to", "alephseq", "output format (alephseq,iso,xml)")
 	flag.BoolVar(&verbose, "v", false, "verbose")
 
 	flag.Parse()
@@ -37,10 +37,11 @@ func main() {
 
 	switch from {
 	case "iso":
-		fmt.Fprintf(os.Stderr, "iso\n")
 		importer = iso.NewImporter(reader)
 	case "xml":
 		importer = xml.NewImporter(reader)
+	case "alephseq":
+		importer = alephseq.NewImporter(reader)
 	default:
 		fmt.Fprint(os.Stderr, "Invalid input format\n")
 		os.Exit(1)
@@ -51,10 +52,14 @@ func main() {
 		exporter = alephseq.NewExporter(writer)
 	case "iso":
 		exporter = iso.NewExporter(writer)
+	case "xml":
+		exporter = xml.NewExporter(writer)
 	default:
 		fmt.Fprint(os.Stderr, "Invalid output format\n")
 		os.Exit(1)
 	}
+
+	defer exporter.Commit()
 
 	err := importer.Each(func(rec *marc21.Record) {
 		n++

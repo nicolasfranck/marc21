@@ -22,3 +22,7 @@ func (e *Exporter) Add(rec *marc21.Record) error {
 	_, err = e.writer.Write(data)
 	return err
 }
+
+func (e *Exporter) Commit() error {
+	return nil
+}

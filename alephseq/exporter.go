@@ -19,6 +19,10 @@ func (e *Exporter) Add(rec *marc21.Record) error {
 	return err
 }
 
+func (*Exporter) Commit() error {
+	return nil
+}
+
 func determineAlephSeqId(rec *marc21.Record) string {
 	for _, f := range rec.Controlfields {
 		if f.Tag == "001" {
