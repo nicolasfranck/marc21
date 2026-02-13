@@ -2,9 +2,7 @@ package alephseq
 
 import (
 	"bufio"
-	"fmt"
 	"io"
-	"os"
 	"strings"
 
 	"github.com/gsiems/go-marc21/pkg/marc21"
@@ -18,30 +16,73 @@ func NewImporter(reader io.Reader) *Importer {
 	return &Importer{reader: reader}
 }
 
+func indicOK(b byte) bool {
+	return b == '-' || (b >= '0' && b <= '9') || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z')
+}
+
 func (r *Importer) Each(cb func(*marc21.Record)) error {
 	scanner := bufio.NewScanner(r.reader)
-	//rec := marc21.Record{}
+	rec := &marc21.Record{}
 	for scanner.Scan() {
 		line := scanner.Text()
 		if len(line) < 18 {
 			continue
 		}
-		parts := strings.Split(line, " ")
-		id := parts[0]
 
-		line = strings.Join(parts[1:], " ")
+		tag := line[10:13]
+		ind1 := line[13:14]
+		ind2 := line[14:15]
+		data := line[18:]
 
-		//my ($ind1,$ind2,$s2,$char,$s3,$data) = unpack("A1A1A1A1A1U0A*",$_);
-		tag := line[0:3]
-		ind1 := line[3:4]
-		ind2 := line[4:5]
-		data := line[8:]
-
-		if tag == "LDR" || tag == "008" {
-			strings.ReplaceAll(data, "^", " ")
+		if !indicOK(ind1[0]) {
+			ind1 = " "
+		}
+		if !indicOK(ind2[0]) {
+			ind2 = " "
 		}
 
-		fmt.Fprintf(os.Stderr, "id: '%s', tag: '%s', ind1:'%s', ind2:'%s'\n", id, tag, ind1, ind2)
+		if tag == "FMT" && (len(rec.Controlfields) > 0 || len(rec.Datafields) > 0) {
+			cb(rec)
+			rec = &marc21.Record{}
+		}
+
+		if tag == "LDR" || tag == "008" {
+			data = strings.ReplaceAll(data, "^", " ")
+		}
+
+		// control fields
+		if tag == "FMT" || tag == "LDR" || strings.HasPrefix(tag, "00") {
+			if tag == "LDR" {
+				rec.Leader = marc21.Leader{Text: data}
+			} else {
+				rec.Controlfields = append(rec.Controlfields, &marc21.Controlfield{
+					Tag:  tag,
+					Text: data,
+				})
+			}
+		} else {
+			dataField := &marc21.Datafield{
+				Tag:  tag,
+				Ind1: ind1,
+				Ind2: ind2,
+			}
+			for i, f := range strings.Split(data, "$$") {
+				if i == 0 {
+					continue
+				}
+
+				dataField.Subfields = append(dataField.Subfields, &marc21.Subfield{
+					Code: f[0:1],
+					Text: f[1:],
+				})
+			}
+			rec.Datafields = append(rec.Datafields, dataField)
+		}
 	}
+
+	if len(rec.Controlfields) > 0 || len(rec.Datafields) > 0 {
+		cb(rec)
+	}
+
 	return nil
 }
