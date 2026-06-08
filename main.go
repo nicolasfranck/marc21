@@ -19,7 +19,7 @@ func main() {
 	var to string
 	var verbose bool
 
-	flag.StringVar(&from, "from", "iso", "input format (alephseq,iso,xml)")
+	flag.StringVar(&from, "from", "alephseq", "input format (alephseq,iso,xml)")
 	flag.StringVar(&to, "to", "alephseq", "output format (alephseq,iso,xml)")
 	flag.BoolVar(&verbose, "v", false, "verbose")
 
